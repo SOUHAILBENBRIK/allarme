@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds are marked testOnly so that, while this app is Device Owner, you can still remove it
+  from the computer with `adb shell dpm remove-active-admin ...` (the ADB escape hatch).
+  Install debug APKs with `adb install -r -t`.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:testOnly="true" />
+</manifest>

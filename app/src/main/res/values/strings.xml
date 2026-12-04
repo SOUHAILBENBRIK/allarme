@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Allarme</string>
+    <string name="device_admin_description">Keeps the alarm on screen until the wake-up mission is done.</string>
+</resources>
