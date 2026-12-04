@@ -18,6 +18,10 @@ import androidx.lifecycle.lifecycleScope
 import com.allarme.app.admin.KioskManager
 import com.allarme.app.alarm.Notifications
 import com.allarme.app.data.AlarmRepository
+import androidx.compose.ui.platform.LocalContext
+import com.allarme.app.admin.ProtectionStatus
+import com.allarme.app.ui.DeviceOwnerSetupScreen
+import com.allarme.app.ui.ProtectionSetupScreen
 import com.allarme.app.ui.EditAlarmScreen
 import com.allarme.app.ui.HomeScreen
 import com.allarme.app.ui.theme.AllarmeTheme
@@ -45,10 +49,27 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot() {
     // null = home, 0 = new alarm, > 0 = edit that alarm
+    val context = LocalContext.current
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // First launch (or essentials missing): open the permission setup straight away.
+    var showProtection by rememberSaveable { mutableStateOf(!ProtectionStatus.read(context).essentialsOk) }
+    var showOwnerSetup by rememberSaveable { mutableStateOf(false) }
     val id = editingId
-    if (id == null) {
-        HomeScreen(onAdd = { editingId = 0L }, onEdit = { editingId = it })
+    if (showOwnerSetup) {
+        BackHandler { showOwnerSetup = false }
+        DeviceOwnerSetupScreen(onBack = { showOwnerSetup = false })
+    } else if (showProtection) {
+        BackHandler { showProtection = false }
+        ProtectionSetupScreen(
+            onDone = { showProtection = false },
+            onOpenOwnerGuide = { showOwnerSetup = true },
+        )
+    } else if (id == null) {
+        HomeScreen(
+            onAdd = { editingId = 0L },
+            onEdit = { editingId = it },
+            onOpenProtection = { showProtection = true },
+        )
     } else {
         BackHandler { editingId = null }
         EditAlarmScreen(alarmId = id, onDone = { editingId = null })

@@ -13,6 +13,9 @@ class MyDeviceAdminReceiver : DeviceAdminReceiver() {
         KioskManager.prepare(context)
     }
 
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence =
+        "Turning this off lets Allarme be uninstalled, so your alarms could be skipped."
+
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) {
         Log.i(TAG, "Lock task mode entered by $pkg")
     }

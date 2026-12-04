@@ -65,6 +65,7 @@ class AlarmForegroundService : Service() {
         }
 
         fun stop(context: Context) {
+            activeAlarmId = -1L // anti-escape stops immediately, not when onDestroy runs
             context.stopService(Intent(context, AlarmForegroundService::class.java))
         }
     }

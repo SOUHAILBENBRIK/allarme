@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Allarme</string>
-    <string name="device_admin_description">Keeps the alarm on screen until the wake-up mission is done.</string>
+    <string name="device_admin_description">Prevents Allarme from being uninstalled to skip an alarm.</string>
+    <string name="accessibility_label">Allarme alarm lock</string>
+    <string name="accessibility_description">Only while an alarm is ringing: closes the power menu, notification shade and other apps so the wake-up mission can\'t be skipped. Allarme does not read screen content and collects no data.</string>
 </resources>

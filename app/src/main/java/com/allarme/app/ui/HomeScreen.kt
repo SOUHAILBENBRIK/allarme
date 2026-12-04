@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +66,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.allarme.app.BuildConfig
 import com.allarme.app.admin.KioskManager
+import com.allarme.app.admin.ProtectionStatus
 import com.allarme.app.alarm.AlarmScheduler
 import com.allarme.app.data.AlarmEntity
 import com.allarme.app.data.AlarmRepository
@@ -74,28 +76,18 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
+fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, onOpenProtection: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val alarms by remember { AlarmRepository.observe(context) }.collectAsState(initial = emptyList())
 
-    // Re-read permission / Device Owner state every time the screen resumes.
+    // Re-read permission state every time the screen resumes.
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         resumeTick++
         onPauseOrDispose { }
     }
-    val status = remember(resumeTick) { SetupStatus.read(context) }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { resumeTick++ }
-
-    LaunchedEffect(Unit) {
-        if (!status.notifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    val status = remember(resumeTick) { ProtectionStatus.read(context) }
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -124,11 +116,7 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
                 StatusCard(
                     status = status,
                     nextAlarmText = nextAlarmText(alarms, now),
-                    onRequestNotifications = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
+                    onOpenProtection = onOpenProtection,
                 )
             }
 
@@ -158,28 +146,12 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
     }
 }
 
-private data class SetupStatus(
-    val deviceOwner: Boolean,
-    val notifications: Boolean,
-    val exactAlarms: Boolean,
-    val fullScreenIntent: Boolean,
-) {
-    companion object {
-        fun read(context: Context) = SetupStatus(
-            deviceOwner = KioskManager.isDeviceOwner(context),
-            notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED,
-            exactAlarms = AlarmScheduler.canScheduleExact(context),
-            fullScreenIntent = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
-        )
-    }
-}
-
 @Composable
-private fun StatusCard(status: SetupStatus, nextAlarmText: String?, onRequestNotifications: () -> Unit) {
-    val context = LocalContext.current
+private fun StatusCard(
+    status: ProtectionStatus,
+    nextAlarmText: String?,
+    onOpenProtection: () -> Unit,
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth(),
@@ -190,28 +162,24 @@ private fun StatusCard(status: SetupStatus, nextAlarmText: String?, onRequestNot
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
+            val allOn = status.enabledCount == status.totalCount
             StatusLine(
-                ok = status.deviceOwner,
-                text = if (status.deviceOwner) "Device Owner active — Lock Task armed"
-                else "Not Device Owner — alarm can be escaped (see README step 7)",
+                ok = status.essentialsOk,
+                text = when {
+                    !status.essentialsOk -> "Your alarm may not ring — permissions missing"
+                    allOn -> "Alarm protection fully on"
+                    else -> "Protection ${status.enabledCount}/${status.totalCount} — anti-cheat not complete"
+                },
             )
-            StatusLine(ok = status.exactAlarms, text = "Exact alarms") {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    context.startActivity(
-                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
-                    )
-                }
+            if (status.deviceOwner) {
+                StatusLine(ok = true, text = "Maximum protection (Device Owner) active")
             }
-            StatusLine(ok = status.notifications, text = "Notifications", onFix = onRequestNotifications)
-            StatusLine(ok = status.fullScreenIntent, text = "Full-screen alarm over lock screen") {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
-                    )
+            if (!allOn) {
+                Button(onClick = onOpenProtection, modifier = Modifier.fillMaxWidth()) {
+                    Text("Set up alarm protection")
                 }
+            } else {
+                TextButton(onClick = onOpenProtection) { Text("Review permissions") }
             }
         }
     }

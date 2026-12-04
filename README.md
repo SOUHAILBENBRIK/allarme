@@ -2,6 +2,30 @@
 
 Kotlin + Jetpack Compose · Min SDK 26 · Target SDK 35 · package `com.allarme.app`
 
+## Protection for normal users (no computer needed)
+
+Android has no pop-up that can make an app Device Owner. So on first launch, Allarme opens an **Alarm protection** screen. There, a normal user grants everything through Android's own prompts and Settings pages:
+
+| Permission | How it's asked | What it does |
+|---|---|---|
+| Notifications | System prompt | Shows the alarm and keeps the service alive |
+| Alarms & reminders | Settings page | Rings at the exact minute |
+| Full-screen alarm (Android 14+) | Settings page | Shows the alarm over the lock screen |
+| Display over other apps | Settings page | Lets the ringing screen come back if you switch away |
+| Unrestricted battery | System prompt | Battery savers can't kill the alarm |
+| **Block escape while ringing** (Accessibility, `admin/AntiEscapeService.kt`) | Disclosure dialog → Accessibility settings | While an alarm rings, closes the power menu, notification shade and other apps, then brings the alarm back. Calls and the keyboard are left alone. It never reads screen content. |
+| **Prevent uninstall** (Device admin) | System "Activate device admin app?" prompt | The app can't be uninstalled until this is turned off |
+| Camera (optional) | System prompt | Barcode mission |
+
+Device Owner (step 7 below) is still available under "Maximum protection" for people with a computer. It is the only way to block the power menu at system level.
+
+**Before you publish on Google Play:**
+- Fill in the **Accessibility API declaration** in Play Console. The in-app disclosure dialog shown before the Accessibility settings open is the "prominent disclosure" that Google requires.
+- Declare **USE_EXACT_ALARM** and **USE_FULL_SCREEN_INTENT** as an alarm-clock app. Both are allowed for alarm apps.
+- Fill in the **foreground service (mediaPlayback)** declaration with a short video of the alarm ringing.
+- Remove the debug-only `testOnly` manifest. Release builds already don't include it. Sign with your own upload key instead of the debug key.
+- Users who **sideload** the APK on Android 13+ must allow restricted settings before they can turn on Accessibility: App info → ⋮ → *Allow restricted settings*. Play Store installs don't need this.
+
 ## Where each part of the spec lives
 
 | Step | Files |
