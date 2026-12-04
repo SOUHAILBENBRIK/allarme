@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.allarme.app.admin.MyDeviceAdminReceiver
+import com.allarme.app.admin.OemAutoStart
 import com.allarme.app.admin.ProtectionStatus
 
 /**
@@ -156,6 +157,22 @@ fun ProtectionSetupScreen(onDone: () -> Unit, onOpenOwnerGuide: () -> Unit) {
                     openAppSettings(context, Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 },
             )
+
+            if (OemAutoStart.isNeeded) {
+                PermissionItem(
+                    granted = status.autoStart,
+                    title = "Auto-launch (${Build.MANUFACTURER})",
+                    description = "Your phone stops apps from starting after a restart. Without this, " +
+                        "turning the phone off would silence the alarm. " + OemAutoStart.hint,
+                    buttonText = "Open",
+                    onClick = { OemAutoStart.open(context) },
+                    secondaryText = if (status.autoStart) "Undo" else "I did it",
+                    onSecondary = {
+                        OemAutoStart.setConfirmed(context, !status.autoStart)
+                        tick++
+                    },
+                )
+            }
 
             SectionTitle("Anti-cheat")
             PermissionItem(
@@ -264,6 +281,9 @@ private fun PermissionItem(
     description: String,
     onClick: () -> Unit,
     optional: Boolean = false,
+    buttonText: String = "Allow",
+    secondaryText: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -287,12 +307,20 @@ private fun PermissionItem(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (secondaryText != null && onSecondary != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (granted) {
+                            TextButton(onClick = onClick) { Text(buttonText) }
+                        }
+                        TextButton(onClick = onSecondary) { Text(secondaryText) }
+                    }
+                }
             }
             Spacer(Modifier.width(8.dp))
             if (granted) {
                 Text("On", color = Color(0xFF66BB6A), fontWeight = FontWeight.Bold)
             } else {
-                FilledTonalButton(onClick = onClick) { Text("Allow") }
+                FilledTonalButton(onClick = onClick) { Text(buttonText) }
             }
         }
     }

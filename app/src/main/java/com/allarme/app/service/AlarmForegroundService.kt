@@ -234,8 +234,11 @@ class AlarmForegroundService : Service() {
                     if (!p.playWhenReady) p.playWhenReady = true
                 }
                 if (vibrateEnabled) pulseVibration()
-                // Anti-cheat: if the ringing screen is not showing, put it back every 3 s.
-                if (tick % 3 == 2 && !AlarmRingingActivity.isVisible && activeAlarmId > 0) {
+                // Anti-cheat: a short press on power turns the screen off; turn it back on at once.
+                if (wakeScreenIfOff()) {
+                    launchRingingUi(activeAlarmId)
+                } else if (tick % 3 == 2 && !AlarmRingingActivity.isVisible && activeAlarmId > 0) {
+                    // The ringing screen is not showing (home, recents, another app): put it back.
                     launchRingingUi(activeAlarmId)
                 }
                 tick++
@@ -283,6 +286,24 @@ class AlarmForegroundService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Direct activity launch blocked, full-screen intent will show it", e)
         }
+    }
+
+    /** Returns true if the screen was off and has been switched back on. */
+    private fun wakeScreenIfOff(): Boolean {
+        val pm = getSystemService(PowerManager::class.java)
+        if (pm.isInteractive) return false
+        try {
+            @Suppress("DEPRECATION")
+            pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "allarme:screen",
+            ).acquire(10_000)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not turn the screen back on", e)
+        }
+        return true
     }
 
     private fun acquireWakeLock() {

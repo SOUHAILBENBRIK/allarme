@@ -33,13 +33,13 @@ class AntiEscapeService : AccessibilityService() {
         if (now - lastActionAt < DEBOUNCE_MS) return
         lastActionAt = now
 
-        if (pkg == SYSTEM_UI) {
-            // Power menu, notification shade, quick settings, recents on many devices.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-            }
-            performGlobalAction(GLOBAL_ACTION_BACK)
+        // Close whatever opened: power menu (SystemUI, "android", or an OEM package such as
+        // com.oplus.* / com.coloros.* / com.miui.*), notification shade, quick settings, recents.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         }
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        Log.i(TAG, "Blocked window from $pkg (${event.className}) while ringing")
         try {
             startActivity(Notifications.ringingActivityIntent(this, alarmId))
         } catch (e: Exception) {
@@ -60,7 +60,6 @@ class AntiEscapeService : AccessibilityService() {
 
     private companion object {
         const val TAG = "AntiEscapeService"
-        const val SYSTEM_UI = "com.android.systemui"
-        const val DEBOUNCE_MS = 400L
+        const val DEBOUNCE_MS = 250L
     }
 }

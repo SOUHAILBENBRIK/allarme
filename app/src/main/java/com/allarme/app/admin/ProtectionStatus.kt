@@ -22,6 +22,8 @@ data class ProtectionStatus(
     val camera: Boolean,
     val deviceAdmin: Boolean,
     val accessibility: Boolean,
+    /** Brand "auto-launch" allowed (always true on phones that don't need it). */
+    val autoStart: Boolean,
     val deviceOwner: Boolean,
 ) {
     /** Without these the alarm may not ring or show reliably. */
@@ -32,7 +34,7 @@ data class ProtectionStatus(
         get() = listOf(
             notifications, exactAlarms, fullScreenIntent, overlay,
             batteryUnrestricted, camera, deviceAdmin, accessibility,
-        )
+        ) + if (OemAutoStart.isNeeded) listOf(autoStart) else emptyList()
 
     val enabledCount: Int get() = all.count { it }
     val totalCount: Int get() = all.size
@@ -53,6 +55,7 @@ data class ProtectionStatus(
                 deviceAdmin = context.getSystemService(DevicePolicyManager::class.java)
                     .isAdminActive(MyDeviceAdminReceiver.component(context)),
                 accessibility = isAccessibilityEnabled(context),
+                autoStart = !OemAutoStart.isNeeded || OemAutoStart.isConfirmed(context),
                 deviceOwner = KioskManager.isDeviceOwner(context),
             )
         }
