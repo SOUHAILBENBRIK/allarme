@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.allarme.app.admin.ProtectionStatus
 import com.allarme.app.ui.DeviceOwnerSetupScreen
 import com.allarme.app.ui.ProtectionSetupScreen
+import com.allarme.app.ui.SettingsPage
+import com.allarme.app.ui.SettingsPageScreen
 import com.allarme.app.ui.EditAlarmScreen
 import com.allarme.app.ui.HomeScreen
 import com.allarme.app.ui.theme.AllarmeTheme
@@ -66,10 +68,18 @@ private fun AppRoot() {
     // First launch (or essentials missing): open the permission setup straight away.
     var showProtection by rememberSaveable { mutableStateOf(!ProtectionStatus.read(context).essentialsOk) }
     var showOwnerSetup by rememberSaveable { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val id = editingId
     if (showOwnerSetup) {
         BackHandler { showOwnerSetup = false }
         DeviceOwnerSetupScreen(onBack = { showOwnerSetup = false })
+    } else if (settingsPage != null) {
+        BackHandler { settingsPage = null }
+        SettingsPageScreen(
+            page = settingsPage!!,
+            onBack = { settingsPage = null },
+            onOpenOwnerGuide = { showOwnerSetup = true },
+        )
     } else if (showProtection) {
         BackHandler { showProtection = false }
         ProtectionSetupScreen(
@@ -81,7 +91,7 @@ private fun AppRoot() {
             onAdd = { editingId = 0L },
             onEdit = { editingId = it },
             onOpenProtection = { showProtection = true },
-            onOpenOwnerGuide = { showOwnerSetup = true },
+            onOpenSettingsPage = { settingsPage = it },
         )
     } else {
         BackHandler { editingId = null }

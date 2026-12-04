@@ -89,7 +89,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onOpenProtection: () -> Unit,
-    onOpenOwnerGuide: () -> Unit,
+    onOpenSettingsPage: (SettingsPage) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -124,9 +124,9 @@ fun HomeScreen(
                         scope.launch { drawerState.close() }
                         onOpenProtection()
                     },
-                    onOpenOwnerGuide = {
+                    onOpenPage = { page ->
                         scope.launch { drawerState.close() }
-                        onOpenOwnerGuide()
+                        onOpenSettingsPage(page)
                     },
                 )
             }
