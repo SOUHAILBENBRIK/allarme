@@ -40,6 +40,17 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -111,6 +122,7 @@ fun HomeScreen(
         }
     }
 
+    val snackbar = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
 
@@ -143,6 +155,7 @@ fun HomeScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add alarm") }
         },
@@ -168,27 +181,83 @@ fun HomeScreen(
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            "No alarms yet — tap + to create one",
+                            "No alarms yet — tap + to create one.\nSwipe an alarm left to delete it.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
             }
 
             items(alarms, key = { it.id }) { alarm ->
-                AlarmRow(
-                    alarm = alarm,
-                    onClick = { onEdit(alarm.id) },
-                    onToggle = { enabled ->
-                        scope.launch { AlarmRepository.setEnabled(context, alarm, enabled) }
+                SwipeToDeleteAlarm(
+                    onDelete = {
+                        scope.launch {
+                            if (!AlarmRepository.delete(context, alarm)) {
+                                snackbar.showSnackbar("This alarm is ringing — finish the mission first")
+                                return@launch
+                            }
+                            val result = snackbar.showSnackbar(
+                                message = "Alarm deleted",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short,
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                AlarmRepository.restore(context, alarm)
+                            }
+                        }
                     },
-                )
+                ) {
+                    AlarmRow(
+                        alarm = alarm,
+                        onClick = { onEdit(alarm.id) },
+                        onToggle = { enabled ->
+                            scope.launch { AlarmRepository.setEnabled(context, alarm, enabled) }
+                        },
+                    )
+                }
             }
 
             item { VersionFooter(onDeviceOwnerReleased = { resumeTick++ }) }
         }
     }
     }
+}
+
+/** Swipe an alarm card to the left to delete it. */
+@Composable
+private fun SwipeToDeleteAlarm(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onDelete()
+                true
+            } else {
+                false
+            }
+        },
+        positionalThreshold = { distance -> distance * 0.4f },
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CardDefaults.shape)
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 24.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        },
+    ) { content() }
 }
 
 @Composable

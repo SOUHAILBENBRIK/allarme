@@ -2,6 +2,7 @@ package com.allarme.app.data
 
 import android.content.Context
 import com.allarme.app.alarm.AlarmScheduler
+import com.allarme.app.alarm.Notifications
 import kotlinx.coroutines.flow.Flow
 
 /** UI-facing operations that keep Room and AlarmManager in sync. */
@@ -47,15 +48,33 @@ object AlarmRepository {
     suspend fun setEnabled(context: Context, alarm: AlarmEntity, enabled: Boolean): AlarmEntity =
         save(context, alarm.copy(isEnabled = enabled))
 
-    /** Refuses to delete an alarm whose wake-up session is still running (anti-cheat). */
+    /**
+     * Deletes the alarm and everything scheduled for it (snooze, wake-up check). Only refused
+     * while it is actually ringing — the ringing screen must be finished first.
+     */
     suspend fun delete(context: Context, alarm: AlarmEntity): Boolean {
         val dao = dao(context)
         val current = dao.getById(alarm.id) ?: return true
-        if (current.hasActiveSession) return false
+        if (current.isCurrentlyRinging) return false
         AlarmScheduler.cancelAll(context, current.id)
+        if (current.wakeUpCheckAt > 0) Notifications.cancelWakeCheck(context)
         dao.delete(current)
         return true
     }
+
+    /** Puts a just-deleted alarm back (snackbar "Undo"), without its old session state. */
+    suspend fun restore(context: Context, alarm: AlarmEntity): AlarmEntity =
+        save(
+            context,
+            alarm.copy(
+                isCurrentlyRinging = false,
+                snoozeUsed = false,
+                snoozeUntil = 0,
+                difficultyMultiplier = 1,
+                wakeUpCheckAt = 0,
+                wakeUpDeadlineAt = 0,
+            ),
+        )
 
     suspend fun rescheduleAll(context: Context) {
         val dao = dao(context)

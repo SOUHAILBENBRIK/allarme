@@ -343,6 +343,11 @@ private fun EditAlarmContent(initial: AlarmEntity, onDone: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete alarm?") },
+            text = {
+                if (initial.snoozeUntil > 0 || initial.wakeUpCheckAt > 0) {
+                    Text("Its pending snooze / wake-up check will be cancelled too.")
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -352,7 +357,7 @@ private fun EditAlarmContent(initial: AlarmEntity, onDone: () -> Unit) {
                             onDone()
                         } else {
                             Toast.makeText(
-                                context, "Finish the current wake-up session first", Toast.LENGTH_LONG,
+                                context, "This alarm is ringing — finish the mission first", Toast.LENGTH_LONG,
                             ).show()
                         }
                     }

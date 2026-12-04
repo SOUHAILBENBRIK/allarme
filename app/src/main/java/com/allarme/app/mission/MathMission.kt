@@ -8,7 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -87,11 +93,10 @@ fun MathMissionView(
             progress = { solved / total.toFloat() },
             modifier = Modifier.fillMaxWidth().height(8.dp),
         )
-        Text(
-            "${problem.text} = ?",
-            fontSize = 38.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
+        AutoFitText(
+            text = "${problem.text} = ?",
+            maxFontSize = 40.sp,
+            modifier = Modifier.fillMaxWidth(),
         )
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -140,6 +145,29 @@ fun MathMissionView(
     }
 }
 
+/** One line of text that shrinks its font until it fits the width, instead of wrapping. */
+@Composable
+private fun AutoFitText(text: String, maxFontSize: TextUnit, modifier: Modifier = Modifier) {
+    var fontSize by remember(text) { mutableStateOf(maxFontSize) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(
+        text = text,
+        fontSize = fontSize,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && fontSize.value > 14f) {
+                fontSize = (fontSize.value * 0.9f).sp
+            } else {
+                ready = true
+            }
+        },
+    )
+}
+
 /** Large in-app keypad so the soft keyboard is never needed inside Lock Task Mode. */
 @Composable
 fun NumericKeypad(
@@ -177,7 +205,7 @@ fun NumericKeypad(
                 onClick = onSubmit,
                 shape = shape,
                 modifier = Modifier.weight(1f).height(keyHeight),
-            ) { Text("Submit", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            ) { Icon(Icons.Filled.Check, contentDescription = "Submit", modifier = Modifier.size(34.dp)) }
         }
     }
 }
