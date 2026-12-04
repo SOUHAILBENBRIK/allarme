@@ -78,6 +78,7 @@ import com.allarme.app.data.AlarmRepository
 import com.allarme.app.data.MissionType
 import com.allarme.app.mission.BarcodeMissionView
 import com.allarme.app.mission.BarcodeMode
+import com.allarme.app.ui.theme.LocalUiSettings
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -106,7 +107,7 @@ private fun EditAlarmContent(initial: AlarmEntity, onDone: () -> Unit) {
     val timeState = rememberTimePickerState(
         initialHour = initial.hour,
         initialMinute = initial.minute,
-        is24Hour = DateFormat.is24HourFormat(context),
+        is24Hour = LocalUiSettings.current.is24Hour(context),
     )
     var showScanner by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }

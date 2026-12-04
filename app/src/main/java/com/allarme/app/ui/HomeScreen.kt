@@ -9,6 +9,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import com.allarme.app.settings.formatAlarmTime
+import com.allarme.app.ui.theme.LocalUiSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -76,7 +85,12 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, onOpenProtection: () -> Unit) {
+fun HomeScreen(
+    onAdd: () -> Unit,
+    onEdit: (Long) -> Unit,
+    onOpenProtection: () -> Unit,
+    onOpenOwnerGuide: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val alarms by remember { AlarmRepository.observe(context) }.collectAsState(initial = emptyList())
@@ -97,8 +111,38 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, onOpenProtection: () -
         }
     }
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                SettingsDrawerContent(
+                    protection = status,
+                    onOpenProtection = {
+                        scope.launch { drawerState.close() }
+                        onOpenProtection()
+                    },
+                    onOpenOwnerGuide = {
+                        scope.launch { drawerState.close() }
+                        onOpenOwnerGuide()
+                    },
+                )
+            }
+        },
+    ) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Allarme", fontWeight = FontWeight.Bold) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Allarme", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Open settings menu")
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add alarm") }
         },
@@ -110,7 +154,7 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, onOpenProtection: () -
                 top = padding.calculateTopPadding() + 8.dp,
                 bottom = padding.calculateBottomPadding() + 96.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (LocalUiSettings.current.compactList) 8.dp else 12.dp),
         ) {
             item {
                 StatusCard(
@@ -143,6 +187,7 @@ fun HomeScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit, onOpenProtection: () -
 
             item { VersionFooter(onDeviceOwnerReleased = { resumeTick++ }) }
         }
+    }
     }
 }
 
@@ -209,11 +254,16 @@ private fun AlarmRow(alarm: AlarmEntity, onClick: () -> Unit, onToggle: (Boolean
             else MaterialTheme.colorScheme.surface,
         ),
     ) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val ui = LocalUiSettings.current
+        val compact = ui.compactList
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "%02d:%02d".format(alarm.hour, alarm.minute),
-                    fontSize = 40.sp,
+                    formatAlarmTime(alarm.hour, alarm.minute, ui.is24Hour(LocalContext.current)),
+                    fontSize = if (compact) 28.sp else 40.sp,
                     fontWeight = FontWeight.Light,
                     color = if (alarm.isEnabled) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -4,7 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.DisposableEffect
+import com.allarme.app.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +41,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AllarmeTheme {
+                // Status/navigation bar icons follow the app theme, not only the system theme.
+                val dark = LocalIsDarkTheme.current
+                DisposableEffect(dark) {
+                    val transparent = android.graphics.Color.TRANSPARENT
+                    val style = if (dark) SystemBarStyle.dark(transparent)
+                    else SystemBarStyle.light(transparent, transparent)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                    onDispose { }
+                }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot()
                 }
@@ -69,6 +81,7 @@ private fun AppRoot() {
             onAdd = { editingId = 0L },
             onEdit = { editingId = it },
             onOpenProtection = { showProtection = true },
+            onOpenOwnerGuide = { showOwnerSetup = true },
         )
     } else {
         BackHandler { editingId = null }

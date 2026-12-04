@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +61,7 @@ import com.allarme.app.mission.hasAccelerometer
 import com.allarme.app.mission.hasCameraPermission
 import com.allarme.app.ui.missionIcon
 import com.allarme.app.ui.theme.AllarmeTheme
+import com.allarme.app.ui.theme.LocalUiSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -174,10 +176,15 @@ private fun RingingRoute(
     // The ringing screen can never be backed out of.
     BackHandler(enabled = true) { }
 
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF3A0D0D), Color(0xFF0F0F14)))),
+            .background(
+                Brush.verticalGradient(
+                    listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.background),
+                ),
+            ),
     ) {
         when (val state = load) {
             RingLoad.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -194,6 +201,7 @@ private fun RingingRoute(
                 }
             }
         }
+    }
     }
 }
 
@@ -225,11 +233,13 @@ private fun RingingScreen(
     val multiplier = alarm.difficultyMultiplier.coerceAtLeast(1)
     val canSnooze = alarm.snoozeEnabled && !alarm.snoozeUsed
 
-    var clock by remember { mutableStateOf(formatClock()) }
-    LaunchedEffect(Unit) {
+    val ui = LocalUiSettings.current
+    val is24Hour = ui.is24Hour(context)
+    var clock by remember { mutableStateOf("") }
+    LaunchedEffect(is24Hour, ui.showSecondsOnRing) {
         while (true) {
-            clock = formatClock()
-            delay(1_000)
+            clock = formatClock(is24Hour, ui.showSecondsOnRing)
+            delay(if (ui.showSecondsOnRing) 250 else 1_000)
         }
     }
 
@@ -302,4 +312,12 @@ private fun RingingScreen(
     }
 }
 
-private fun formatClock(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+private fun formatClock(is24Hour: Boolean, withSeconds: Boolean): String {
+    val pattern = when {
+        is24Hour && withSeconds -> "HH:mm:ss"
+        is24Hour -> "HH:mm"
+        withSeconds -> "h:mm:ss a"
+        else -> "h:mm a"
+    }
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+}

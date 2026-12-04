@@ -47,6 +47,7 @@ import com.allarme.app.alarm.Notifications
 import com.allarme.app.data.AlarmDatabase
 import com.allarme.app.data.AlarmEntity
 import com.allarme.app.ui.theme.AllarmeTheme
+import com.allarme.app.ui.theme.LocalUiSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -156,8 +157,9 @@ private fun WakeUpCheckScreen(deadline: Long, onAwake: () -> Unit, onTimeout: ()
     }
 
     // Gentle chime + short vibration every 10 seconds, released when the screen goes away.
-    LaunchedEffect(Unit) {
-        val tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 35) }.getOrNull()
+    val ui = LocalUiSettings.current
+    LaunchedEffect(ui.wakeCheckChime, ui.wakeCheckVibration) {
+        val tone = if (!ui.wakeCheckChime) null else runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 35) }.getOrNull()
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -167,7 +169,9 @@ private fun WakeUpCheckScreen(deadline: Long, onAwake: () -> Unit, onTimeout: ()
         try {
             while (!done) {
                 tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
-                vibrator.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
+                if (ui.wakeCheckVibration) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
+                }
                 delay(10_000)
             }
         } finally {
